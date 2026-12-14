@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+
+{% block title %}Add expense · Expense Tracker{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>Add expense</h1>
+      <p class="lead">Record a new transaction directly into the SQLite ledger.</p>
+    </div>
+  </div>
+
+  <div class="grid-form">
+    <form class="panel form" method="post" action="{{ url_for('web.add') }}" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      {% if errors.form %}
+        <p class="error-banner" role="alert">{{ errors.form }}</p>
+      {% elif errors %}
+        <p class="error-banner" role="alert">Nothing was saved. Fix the fields marked below.</p>
+      {% endif %}
+
+      <div class="field{% if errors.date %} invalid{% endif %}">
+        <label for="date">Date</label>
+        <input
+          id="date"
+          name="date"
+          type="date"
+          value="{{ values.date or '' }}"
+          required
+          {% if errors.date %}aria-invalid="true" aria-describedby="date-error"{% endif %}
+        >
+        <p class="hint">ISO format (YYYY-MM-DD), between 1900 and 2100.</p>
+        {% if errors.date %}
+          <p id="date-error" class="error">{{ errors.date }}</p>
+        {% endif %}
+      </div>
+
+      <div class="field{% if errors.category %} invalid{% endif %}">
+        <label for="category">Category</label>
+        <input
+          id="category"
+          name="category"
+          type="text"
+          list="categories"
+          value="{{ values.category or '' }}"
+          placeholder="Food"
+          required
+          {% if errors.category %}aria-invalid="true" aria-describedby="category-error"{% endif %}
+        >
+        <datalist id="categories">
+          {% for name in categories %}
+            <option value="{{ name }}"></option>
+          {% endfor %}
+        </datalist>
+        <p class="hint">Extra spaces are trimmed and words are auto-capitalized.</p>
+        {% if errors.category %}
+          <p id="category-error" class="error">{{ errors.category }}</p>
+        {% endif %}
+      </div>
+
+      <div class="field{% if errors.description %} invalid{% endif %}">
+        <label for="description">Description</label>
+        <input
+          id="description"
+          name="description"
+          type="text"
+          value="{{ values.description or '' }}"
+          placeholder="Groceries"
+          required
+          {% if errors.description %}aria-invalid="true" aria-describedby="description-error"{% endif %}
+        >
+        <p class="hint">Brief note describing the purchase.</p>
+        {% if errors.description %}
+          <p id="description-error" class="error">{{ errors.description }}</p>
+        {% endif %}
+      </div>
+
+      <div class="field{% if errors.amount %} invalid{% endif %}">
+        <label for="amount">Amount</label>
+        <input
+          id="amount"
+          name="amount"
+          type="text"
+          inputmode="decimal"
+          value="{{ values.amount or '' }}"
+          placeholder="12.50"
+          required
+          {% if errors.amount %}aria-invalid="true" aria-describedby="amount-error"{% endif %}
+        >
+        <p class="hint">Positive number, rounded to two decimal places.</p>
+        {% if errors.amount %}
+          <p id="amount-error" class="error">{{ errors.amount }}</p>
+        {% endif %}
+      </div>
+
+      <div class="actions">
+        <button type="submit">Add expense</button>
+        <a class="button secondary" href="{{ url_for('web.expenses') }}">Cancel</a>
+      </div>
+    </form>
+
+    <aside class="panel rules-panel" aria-label="Validation rules">
+      <h2>Input rules</h2>
+      <p class="muted">
+        The web form uses the same cleaning rules as CSV import and the CLI.
+      </p>
+      <dl class="rules-list">
+        <div>
+          <dt>Date</dt>
+          <dd>Must be a valid calendar date between 1900 and 2100.</dd>
+        </div>
+        <div>
+          <dt>Category</dt>
+          <dd>Normalized so <code>food</code> and <code>FOOD</code> group as <code>Food</code>.</dd>
+        </div>
+        <div>
+          <dt>Description</dt>
+          <dd>Required text; repeated whitespace is collapsed.</dd>
+        </div>
+        <div>
+          <dt>Amount</dt>
+          <dd>Must be a finite number greater than zero.</dd>
+        </div>
+      </dl>
+    </aside>
+  </div>
+{% endblock %}

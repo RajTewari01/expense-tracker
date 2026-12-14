@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Expense Tracker{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap bar">
+      <a class="brand" href="{{ url_for('web.index') }}">
+        <svg class="brand-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" stroke="currentColor" stroke-width="2.2" />
+          <path d="M7 9H17M7 13H13M7 17H11" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" />
+        </svg>
+        <span>Expense Tracker</span>
+        <span class="brand-tag">Ledger</span>
+      </a>
+
+      <nav aria-label="Main navigation">
+        <a
+          href="{{ url_for('web.index') }}"
+          {% if request.endpoint == 'web.index' %}aria-current="page"{% endif %}
+        >Dashboard</a>
+        <a
+          href="{{ url_for('web.expenses') }}"
+          {% if request.endpoint == 'web.expenses' %}aria-current="page"{% endif %}
+        >Expenses</a>
+        <a
+          href="{{ url_for('web.add') }}"
+          {% if request.endpoint == 'web.add' %}aria-current="page"{% endif %}
+        >Add expense</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" class="wrap">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-stack">
+          {% for category, message in messages %}
+            <p
+              class="flash {{ category }}"
+              role="{{ 'alert' if category in ('error', 'warning') else 'status' }}"
+            >
+              <span class="flash-badge">{{ category|upper }}</span>
+              <span>{{ message }}</span>
+            </p>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-bar">
+      <span>Same SQLite database as the command-line tool.</span>
+      <span class="muted">CLI: <code>python main.py --help</code></span>
+    </div>
+  </footer>
+
+  {% block scripts %}{% endblock %}
+</body>
+</html>

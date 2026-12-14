@@ -1,0 +1,230 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard · Expense Tracker{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>Dashboard</h1>
+      <p class="lead">Overview of spending across categories and months.</p>
+    </div>
+    {% if count > 0 %}
+      <div class="page-actions">
+        <a class="button secondary" href="{{ url_for('web.expenses') }}">View ledger</a>
+        <a class="button" href="{{ url_for('web.add') }}">Add expense</a>
+      </div>
+    {% endif %}
+  </div>
+
+  {% if count == 0 %}
+    <section class="panel empty">
+      <h2>No expenses yet.</h2>
+      <p class="muted">Add an entry in the browser or import an existing CSV into SQLite.</p>
+      <div class="empty-actions">
+        <a class="button" href="{{ url_for('web.add') }}">Add your first expense</a>
+      </div>
+      <p class="muted">
+        Or import from the terminal: <code>python main.py import data/expenses.csv</code>
+      </p>
+    </section>
+  {% else %}
+    <section class="stats" aria-label="Summary metrics">
+      <article class="card card--accent">
+        <span class="label">Total spent</span>
+        <span class="value">{{ total|money }}</span>
+        <span class="sub">All recorded entries</span>
+      </article>
+
+      <article class="card card--ochre">
+        <span class="label">Expenses</span>
+        <span class="value">{{ count }}</span>
+        <span class="sub">Saved transactions</span>
+      </article>
+
+      <article class="card card--slate">
+        <span class="label">Categories</span>
+        <span class="value">{{ category_totals|length }}</span>
+        <span class="sub">Active spending groups</span>
+      </article>
+
+      {% if biggest %}
+        <article class="card card--terracotta">
+          <span class="label">Biggest expense</span>
+          <span class="value">{{ biggest.amount|money }}</span>
+          <span class="sub">{{ biggest.description }} · {{ biggest.date }}</span>
+        </article>
+      {% endif %}
+    </section>
+
+    <section class="grid-2">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Totals by category</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Category</th>
+                <th class="num">Share</th>
+                <th class="num">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for name, amount in category_totals.items() %}
+                {% set pct = (amount / total * 100) if total else 0 %}
+                <tr>
+                  <td>{{ name }}</td>
+                  <td class="num muted">{{ "%.1f"|format(pct) }}%</td>
+                  <td class="num strong">{{ amount|money }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+            <tfoot>
+              <tr>
+                <th>Total</th>
+                <th class="num muted">100%</th>
+                <th class="num">{{ total|money }}</th>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Spending by category</h2>
+        </div>
+        <div class="chart-box">
+          <canvas
+            id="category-chart"
+            role="img"
+            aria-label="Bar chart of spending by category"
+          ></canvas>
+        </div>
+        <script type="application/json" id="chart-data">{{ chart|tojson }}</script>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Totals by month</h2>
+        <a class="inline-link" href="{{ url_for('web.expenses') }}">All expenses &rarr;</a>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Month</th>
+              <th class="num">Total</th>
+              <th class="num">Export</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for month, amount in month_totals.items() %}
+              <tr>
+                <td>
+                  <a class="month-pill" href="{{ url_for('web.expenses', month=month) }}">
+                    {{ month }}
+                  </a>
+                </td>
+                <td class="num strong">{{ amount|money }}</td>
+                <td class="num">
+                  <a class="table-action" href="{{ url_for('web.export_csv', month=month) }}">CSV</a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th>Total</th>
+              <th class="num">{{ total|money }}</th>
+              <th></th>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
+  {% endif %}
+{% endblock %}
+
+{% block scripts %}
+  {% if count %}
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.2/dist/chart.umd.min.js"></script>
+    <script>
+      (function () {
+        var dataEl = document.getElementById("chart-data");
+        var canvas = document.getElementById("category-chart");
+        if (!dataEl || !canvas) return;
+
+        if (!window.Chart) {
+          var note = document.createElement("p");
+          note.className = "muted";
+          note.textContent = "The chart needs Chart.js from a CDN and could not be loaded (offline?).";
+          canvas.replaceWith(note);
+          return;
+        }
+
+        var chart = JSON.parse(dataEl.textContent);
+        var styles = getComputedStyle(document.documentElement);
+        var ink = styles.getPropertyValue("--ink").trim() || "#171715";
+        var palette = [
+          "#2D6A56",
+          "#3D6B8E",
+          "#C76B44",
+          "#D4A24C",
+          "#6D5B7B",
+          "#4B7F78"
+        ];
+        var barColors = chart.labels.map(function (_, index) {
+          return palette[index % palette.length];
+        });
+
+        new Chart(canvas, {
+          type: "bar",
+          data: {
+            labels: chart.labels,
+            datasets: [
+              {
+                label: "Spent",
+                data: chart.values,
+                backgroundColor: barColors,
+                borderColor: ink,
+                borderWidth: 2,
+                borderRadius: 0
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: ink,
+                titleColor: "#FFFFFF",
+                bodyColor: "#FFFFFF",
+                cornerRadius: 0,
+                borderColor: ink,
+                borderWidth: 1
+              }
+            },
+            scales: {
+              x: {
+                grid: { display: false },
+                border: { color: ink, width: 2 },
+                ticks: { color: ink, font: { weight: "600" } }
+              },
+              y: {
+                beginAtZero: true,
+                grid: { color: "rgba(23, 23, 21, 0.14)" },
+                border: { color: ink, width: 2 },
+                ticks: { color: ink, font: { weight: "600" } }
+              }
+            }
+          }
+        });
+      })();
+    </script>
+  {% endif %}
+{% endblock %}

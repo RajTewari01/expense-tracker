@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+
+{% block title %}Expenses · Expense Tracker{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>
+        Expenses
+        {% if month %}
+          <span class="month-badge">{{ month }}</span>
+        {% endif %}
+      </h1>
+      <p class="lead">
+        {% if month %}
+          Showing recorded expenses for {{ month }}, newest first.
+        {% else %}
+          Every recorded expense, newest first.
+        {% endif %}
+      </p>
+    </div>
+  </div>
+
+  {% if error %}
+    <p class="flash error" role="alert">
+      <span class="flash-badge">ERROR</span>
+      <span>{{ error }}. Showing all months instead.</span>
+    </p>
+  {% endif %}
+
+  <form class="panel toolbar" method="get" action="{{ url_for('web.expenses') }}">
+    <div class="filter-group">
+      <label for="month">Month</label>
+      <select id="month" name="month" onchange="this.form.submit()">
+        <option value="">All months</option>
+        {% for m in months %}
+          <option value="{{ m }}" {% if m == month %}selected{% endif %}>{{ m }}</option>
+        {% endfor %}
+      </select>
+      <noscript><button type="submit">Filter</button></noscript>
+      {% if month %}
+        <a class="button secondary small" href="{{ url_for('web.expenses') }}">Clear</a>
+      {% endif %}
+    </div>
+
+    <div class="toolbar-actions">
+      <a class="button secondary" href="{{ url_for('web.export_csv', month=month) }}">Download CSV</a>
+      <a class="button" href="{{ url_for('web.add') }}">Add expense</a>
+    </div>
+  </form>
+
+  {% if expenses %}
+    <section class="panel table-panel">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="num">ID</th>
+              <th>Date</th>
+              <th>Category</th>
+              <th>Description</th>
+              <th class="num">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for e in expenses %}
+              <tr>
+                <td class="num muted mono">{{ e.id }}</td>
+                <td class="mono">{{ e.date }}</td>
+                <td><span class="tag">{{ e.category }}</span></td>
+                <td>{{ e.description }}</td>
+                <td class="num strong">{{ e.amount|money }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th colspan="4">
+                Total ({{ expenses|length }} expense{{ '' if expenses|length == 1 else 's' }})
+              </th>
+              <th class="num">{{ total|money }}</th>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
+  {% else %}
+    <section class="panel empty">
+      <h2>No expenses{% if month %} in {{ month }}{% endif %}.</h2>
+      <p class="muted">
+        {% if month %}
+          Try switching to another month or record a new transaction.
+        {% else %}
+          Start by adding your first expense to the ledger.
+        {% endif %}
+      </p>
+      <div class="empty-actions">
+        <a class="button" href="{{ url_for('web.add') }}">Add expense</a>
+        {% if month %}
+          <a class="button secondary" href="{{ url_for('web.expenses') }}">Show all months</a>
+        {% endif %}
+      </div>
+    </section>
+  {% endif %}
+{% endblock %}
