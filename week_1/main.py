@@ -1,109 +1,106 @@
+"""Expense tracker: reads data/expenses.csv and prints totals in the terminal."""
 from __future__ import annotations
-from typing import TypeAlias, Any, Final, List, Callable, Dict, Optional
-from pathlib import Path
-from csv import DictReader
+
 import sys
+from csv import DictReader
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional
 
+Expense = Dict[str, Any]
 
-ExpenseDictType: TypeAlias = Dict[str, Any]
+BASE_DIR = Path(__file__).resolve().parent
+EXPENSES_CSV_PATH = BASE_DIR / "data" / "expenses.csv"
 
-Cwd: Final[Path] = Path(__file__).resolve().parent
-ExpensesCsvPath: Final[Path] = Cwd / "data" / "expenses.csv"
-
-MENU: Final[str] = (
-    "\n1) Show all  \n2) Totals by category  \n3) Biggest expense\n4) Totals by month  \n5) Quit"
+MENU = (
+    "\n1) Show all"
+    "\n2) Totals by category"
+    "\n3) Biggest expense"
+    "\n4) Totals by month"
+    "\n5) Quit"
 )
 
 
-class ExpenseHelper:
-    def load_expenses(
-        self,
-        target: Optional[Path] = None,
-    ) -> List[ExpenseDictType]:
-        """
-        Read the CSV and return a list of dicts with amount as float.
-        """
-        path: Path = target or ExpensesCsvPath
-        expenses: List[ExpenseDictType] = []
+def load_expenses(path: Optional[Path] = None) -> List[Expense]:
+    """Read the CSV and return a list of dicts with amount as float."""
+    path = path or EXPENSES_CSV_PATH
+    expenses: List[Expense] = []
 
-        with open(path, newline="", encoding="utf-8") as file:
-            for row in DictReader(file):
-                try:
-                    row["amount"] = float(row["amount"])
-                except (ValueError, TypeError) as e:
-                    print(f"Error :: {e} :: Skipping row {row}", file=sys.stderr)
-                    continue
-                else:
-                    expenses.append(row)
+    with open(path, newline="", encoding="utf-8") as file:
+        for row in DictReader(file):
+            try:
+                row["amount"] = float(row["amount"])
+            except (ValueError, TypeError, KeyError) as e:
+                print(f"Error :: {e!r} :: skipping row {row}", file=sys.stderr)
+                continue
+            expenses.append(row)
 
-        return expenses
+    return expenses
 
-    def calc_total_spent(self, expenses: List[ExpenseDictType]) -> float:
-        return sum(e["amount"] for e in expenses)
 
-    def get_group_total(
-        self,
-        expenses: List[ExpenseDictType],
-        func: Callable[[ExpenseDictType], str],
-    ) -> Dict[str, float]:
-        """
-        Group expenses by whatever `func` returns for each row and sum the amounts.
-        """
-        total: Dict[str, float] = {}
-        for e in expenses:
-            key = func(e)
-            total[key] = total.get(key, 0) + e["amount"]
-        return total
+def total_spent(expenses: List[Expense]) -> float:
+    """Sum of every amount."""
+    return sum(e["amount"] for e in expenses)
 
-    def get_category_totals(self, expenses: List[ExpenseDictType]) -> Dict[str, float]:
-        return self.get_group_total(expenses, lambda e: e["category"])
 
-    def get_month_totals(self, expenses: List[ExpenseDictType]) -> Dict[str, float]:
-        return self.get_group_total(expenses, lambda e: e["date"][:7])
+def group_totals(
+    expenses: List[Expense], key_func: Callable[[Expense], str]
+) -> Dict[str, float]:
+    """Group expenses by whatever key_func returns for each row and sum the amounts."""
+    totals: Dict[str, float] = {}
+    for e in expenses:
+        key = key_func(e)
+        totals[key] = totals.get(key, 0) + e["amount"]
+    return totals
 
-    def get_biggest_expense(self, expenses: List[ExpenseDictType]) -> ExpenseDictType:
-        return max(expenses, key=lambda e: e["amount"])
 
-    # ---------- printing ----------
+def totals_by_category(expenses: List[Expense]) -> Dict[str, float]:
+    return group_totals(expenses, lambda e: e["category"])
 
-    def print_all(self, expenses: List[ExpenseDictType]) -> None:
-        print(f"\n{'Date':<12} {'Category':<14} {'Description':<20} {'Amount':>8}")
-        print("-" * 57)
-        for e in expenses:
-            print(
-                f"{e['date']:<12} {e['category']:<14} "
-                f"{e['description']:<20} {e['amount']:>8.2f}"
-            )
-        print("-" * 57)
-        print(f"{'TOTAL':<47} {self.calc_total_spent(expenses):>8.2f}")
 
-    def print_totals(
-        self,
-        totals: Dict[str, float],
-        heading: str,
-    ) -> None:
-        print(f"\n{heading}")
-        print("-" * 24)
-        for name, amount in sorted(totals.items()):
-            print(f"{name:<14} {amount:>8.2f}")
-        print("-" * 24)
-        print(f"{'TOTAL':<14} {sum(totals.values()):>8.2f}")
+def totals_by_month(expenses: List[Expense]) -> Dict[str, float]:
+    return group_totals(expenses, lambda e: e["date"][:7])
 
-    def print_biggest(self, expenses: List[ExpenseDictType]) -> None:
-        e = self.get_biggest_expense(expenses)
+
+def biggest_expense(expenses: List[Expense]) -> Expense:
+    """The single row with the largest amount."""
+    return max(expenses, key=lambda e: e["amount"])
+
+
+def print_all(expenses: List[Expense]) -> None:
+    print(f"\n{'Date':<12} {'Category':<14} {'Description':<20} {'Amount':>8}")
+    print("-" * 57)
+    for e in expenses:
         print(
-            f"\nBiggest expense: {e['description']} ({e['category']}) "
-            f"on {e['date']} - {e['amount']:.2f}"
+            f"{e['date']:<12} {e['category']:<14} "
+            f"{e['description']:<20} {e['amount']:>8.2f}"
         )
+    print("-" * 57)
+    print(f"{'TOTAL':<47} {total_spent(expenses):>8.2f}")
+
+
+def print_totals(totals: Dict[str, float], expenses: List[Expense], heading: str) -> None:
+    """Print grouped totals; the footer is computed separately from the groups."""
+    print(f"\n{heading}")
+    print("-" * 24)
+    for name, amount in sorted(totals.items()):
+        print(f"{name:<14} {amount:>8.2f}")
+    print("-" * 24)
+    print(f"{'TOTAL':<14} {total_spent(expenses):>8.2f}")
+
+
+def print_biggest(expenses: List[Expense]) -> None:
+    e = biggest_expense(expenses)
+    print(
+        f"\nBiggest expense: {e['description']} ({e['category']}) "
+        f"on {e['date']} - {e['amount']:.2f}"
+    )
 
 
 def main() -> None:
-    helper = ExpenseHelper()
-
     try:
-        expenses = helper.load_expenses()
+        expenses = load_expenses()
     except FileNotFoundError:
-        print(f"Could not find {ExpensesCsvPath}", file=sys.stderr)
+        print(f"Could not find {EXPENSES_CSV_PATH}", file=sys.stderr)
         return
 
     if not expenses:
@@ -112,16 +109,20 @@ def main() -> None:
 
     while True:
         print(MENU)
-        choice = input("Choose: ").strip()
+        try:
+            choice = input("Choose: ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print("\nBye!")
+            break
 
         if choice == "1":
-            helper.print_all(expenses)
+            print_all(expenses)
         elif choice == "2":
-            helper.print_totals(helper.get_category_totals(expenses), "Totals by category")
+            print_totals(totals_by_category(expenses), expenses, "Totals by category")
         elif choice == "3":
-            helper.print_biggest(expenses)
+            print_biggest(expenses)
         elif choice == "4":
-            helper.print_totals(helper.get_month_totals(expenses), "Totals by month")
+            print_totals(totals_by_month(expenses), expenses, "Totals by month")
         elif choice == "5":
             print("Bye!")
             break

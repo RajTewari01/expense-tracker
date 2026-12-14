@@ -16,7 +16,7 @@ Built as the foundation project for a Python learning track: file handling, func
 
 ## Requirements
 
-- Python 3.10 or newer
+- Python 3.8 or newer
 
 ## Quick start
 
@@ -85,7 +85,7 @@ Totals by month
 TOTAL            625.88
 ```
 
-Any other input prints an error and shows the menu again. Option 5 exits cleanly.
+Any other input prints an error and shows the menu again. Option 5 exits cleanly, and so do Ctrl+C and Ctrl+D.
 
 ## Data format
 
@@ -118,13 +118,13 @@ expense-tracker/
 
 ## How it works
 
-**Loading.** `load_expenses` reads each row into a dictionary and converts `amount` to `float`. A row whose amount can't be parsed is reported to `stderr` and skipped, so one bad line doesn't stop the program.
+**Loading.** `load_expenses` reads each row into a dictionary and converts `amount` to `float`. A row whose amount is missing or can't be parsed is reported to `stderr` and skipped, so one bad line doesn't stop the program.
 
-**Grouping.** Category and month totals share a single function, `get_group_total(expenses, func)`. The `func` argument is a callable that takes one expense and returns the key to group it under:
+**Grouping.** Category and month totals share a single function, `group_totals(expenses, key_func)`. The `key_func` argument is a callable that takes one expense and returns the key to group it under:
 
 ```python
-get_group_total(expenses, lambda e: e["category"])   # by category
-get_group_total(expenses, lambda e: e["date"][:7])   # by month
+group_totals(expenses, lambda e: e["category"])   # by category
+group_totals(expenses, lambda e: e["date"][:7])   # by month
 ```
 
 Inside, each amount is added with `total[key] = total.get(key, 0) + amount`, which avoids a `KeyError` on the first occurrence of a key. Adding a new grouping (by weekday, by year) means writing one new lambda, not a new loop.
