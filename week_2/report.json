@@ -1,0 +1,12 @@
+{
+  "total_spent": 633.38,
+  "expense_count": 19,
+  "category_totals": {
+    "Bills": 107.4,
+    "Entertainment": 99.5,
+    "Food": 181.79,
+    "Health": 43.9,
+    "Shopping": 109.49,
+    "Transport": 91.3
+  }
+}
